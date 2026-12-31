@@ -1,0 +1,24 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: if ls *.zip >/dev/null 2>&1; then unzip -o '*.zip'; fi
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+        with: { packages: '' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: |
+          gradle assembleRelease > build.log 2>&1 && exit 0
+          cat build.log
+          msg=$(grep -E -A8 '^e: |What went wrong' build.log | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error::$msg"
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with: { name: wird-apk, path: app/build/outputs/apk/release/app-release.apk }
